@@ -16,7 +16,7 @@ data/
 *.sqlite-shm
 *.db-wal
 *.db-shm
-*.zip
+*.zipg
 *.db
 *.db-*
 *.log

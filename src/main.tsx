@@ -7,12 +7,12 @@ import React, {
 } from "react";
 import { createRoot } from "react-dom/client";
 import QRCode from "qrcode";
-import "@fontsource/mountains-of-christmas/700.css";
 import "@fontsource/fraunces/600.css";
 import "@fontsource/outfit/400.css";
 import "@fontsource/outfit/600.css";
 import "./style.css";
 import "./claims.css";
+import "./denim.css";
 import { ClaimTally, HostClaims, OrganizerInvite, useCloudTally, useOrganizer } from "./claims";
 import {
   parseEntries,
@@ -103,7 +103,7 @@ function Header({
   return (
     <header>
       <div>
-        <div className="eyebrow">✦ CHRISTMAS PARTY RAFFLE ✦</div>
+        <div className="eyebrow">✦ SHINE AND SPARKLE DENIM ✦</div>
         <h1>Spin of Good Cheer</h1>
         <div className="muted">
           {name}
@@ -512,7 +512,7 @@ function Host() {
   if (!local || !r)
     return (
       <main>
-        <Header name="Your festive raffle starts here" />
+        <Header name="Your Shine and Sparkle Denim raffle starts here" />
         <Setup select={host.select} ready={host.canSwitch} hostError={host.error} />
         {host.error && <p role="alert">{host.error}</p>}
       </main>
@@ -746,6 +746,7 @@ function Host() {
               <span className="tag">{pool.length} eligible</span>
               <span className="tag gold">{s.category || "Uncategorized"}</span>
             </div>
+            <div className="denim-wheel">
             <Wheel
               names={names}
               disabled={
@@ -770,6 +771,7 @@ function Host() {
                 );
               }}
             />
+            </div>
             {(prizeDirty || !s.category.trim()) && (
               <p className="notice">
                 Enter the prize name and choose Set prize (or press Enter)
@@ -784,7 +786,7 @@ function Host() {
             )}
             {!r.employees.length ? (
               <div className="empty">
-                <h3>Ready to spread good cheer?</h3>
+                <h3>Ready to shine?</h3>
                 <button onClick={() => setTab("Entries")}>Add entries</button>
               </div>
             ) : (
@@ -939,12 +941,14 @@ function Host() {
             <p className="muted">
               {included.length} included offices · equal chance per office
             </p>
+            <div className="denim-wheel">
             <Wheel
               names={included}
               disabled={locked}
               onBusy={setBusy}
               onPick={(i) => setOfficePick(included[i])}
             />
+            </div>
             {!included.length && <p>Include an office to spin.</p>}
           </section>
         </div>
@@ -994,8 +998,8 @@ function Host() {
         <Modal
           title={
             candidate.length === 1
-              ? "🎉 Congratulations!"
-              : `🎉 ${candidate.length} winners drawn!`
+              ? "✦ Congratulations!"
+              : `✦ ${candidate.length} winners drawn!`
           }
         >
           <div className="celebrate">
@@ -1147,7 +1151,7 @@ function Host() {
           {toast}
         </div>
       )}
-      <footer>✦ A little luck, a lot of good cheer. ✦ · v1.4 Cloud Edition</footer>
+      <footer>✦ Denim, diamonds & a little good luck. ✦ · v1.4.1 Cloud Edition</footer>
     </main>
   );
 }
@@ -1176,7 +1180,7 @@ function Live({ code }: { code: string }) {
           credential={access.authorized && access.name.trim() ? {code,token:access.token,name:access.name.trim()} : undefined}
           refresh={tally.refresh} />
       </section>
-      <footer>{access.authorized ? "Organizer" : "Read-only viewer"} · Spin of Good Cheer · v1.4 Cloud Edition</footer>
+      <footer>{access.authorized ? "Organizer" : "Read-only viewer"} · Spin of Good Cheer · v1.4.1 Cloud Edition</footer>
     </main>
   );
 }

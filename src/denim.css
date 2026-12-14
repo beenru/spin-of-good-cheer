@@ -1,0 +1,150 @@
+/* Shine and Sparkle Denim — v1.4.1. Load AFTER style.css and claims.css.
+   Theme-only overrides; existing layout, responsive rules and raffle logic remain. */
+:root {
+  color-scheme: dark;
+  --denim-ink: #080f1e;
+  --denim-bg: #0b172a;
+  --denim-panel: #11233b;
+  --denim-field: #0d1d32;
+  --denim-mid: #24466d;
+  --denim-line: #385572;
+  --denim-text: #edf5ff;
+  --denim-muted: #b3c6dd;
+  --denim-ice: #a8d5ff;
+  --denim-silver: #e4edf7;
+  --denim-focus: #b6e1ff;
+  --denim-metal: linear-gradient(125deg,#f5f9ff 0%,#c0d0e4 35%,#f3f7fc 56%,#9bb9d7 100%);
+  --denim-surface: linear-gradient(145deg,#172f4a 0%,#101f34 65%,#0d1a2c 100%);
+}
+html { background: var(--denim-ink); }
+html body {
+  color: var(--denim-text);
+  font-family: Outfit, system-ui, sans-serif;
+  background-color: var(--denim-bg);
+  background-image:
+    radial-gradient(ellipse at 72% 0%,#37669b65,transparent 46%),
+    radial-gradient(ellipse at 0% 48%,#24476d48,transparent 52%),
+    repeating-linear-gradient(135deg,#d5eaff04 0px,#d5eaff04 1px,transparent 1px,transparent 4px),
+    repeating-linear-gradient(45deg,#00000012 0px,#00000012 1px,transparent 1px,transparent 5px);
+  background-attachment: fixed;
+  accent-color: #98c9f8;
+  border-top-color: #a8c6e3;
+}
+/* Replace the original candy stripe and snow decoration with silver hardware
+   and a static, subtle star field. No animated full-screen effects. */
+body::before, .candy-cane, .candy-stripe, .top-stripe {
+  background: linear-gradient(90deg,#223b60,#c1d4e8 28%,#f5f9ff 49%,#799ec7 70%,#223b60) !important;
+  border-color: #a8bfdc !important;
+  box-shadow: 0 1px 12px #a5c9f54d;
+  pointer-events: none;
+}
+body::after {
+  background-image: radial-gradient(circle,#e4f3ffb0 0 1px,transparent 1.7px),radial-gradient(circle,#a6caff65 0 .7px,transparent 1.5px),radial-gradient(circle,#ffffffa0 0 1px,transparent 2px) !important;
+  background-size: 179px 163px, 113px 137px, 293px 229px !important;
+  background-position: 19px 37px, 61px 93px, 133px 19px !important;
+  opacity: .30 !important;
+  pointer-events: none;
+}
+/* Keep existing header and navigation geometry. */
+body header { color:var(--denim-text); border-color:var(--denim-line); }
+body header h1 {
+  font-family: Fraunces, Georgia, serif;
+  font-weight: 600;
+  color: var(--denim-silver);
+  background: linear-gradient(110deg,#f8fbff 0%,#b2d0ef 35%,#ffffff 55%,#9dbce2 95%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 2px 12px #a9cfff24);
+}
+body :is(h2,h3,h4) { color: var(--denim-silver); }
+body .eyebrow, body .winner-count label { color:var(--denim-ice); letter-spacing:.09em; }
+body .muted, body small, body footer { color:var(--denim-muted); }
+body nav { background:#101f32; border-color:var(--denim-line); }
+body nav button.active, body nav button[aria-current="page"] {
+  background:linear-gradient(140deg,#365b83,#233f60);
+  color:#f3f8ff;
+  border-color:#87add7;
+  box-shadow:inset 0 -2px 0 #c2ddfa;
+}
+body .panel, body dialog {
+  background:var(--denim-surface);
+  color:var(--denim-text);
+  border-color:var(--denim-line);
+  box-shadow:0 12px 35px #03091450,inset 0 1px 0 #b6d7f614;
+}
+body .panel { outline:1px dashed #7e9fbe26; outline-offset:-6px; }
+body .stage { background:radial-gradient(ellipse at 50% 38%,#27496f 0%,#12263e 46%,#0e1c30 84%); }
+body dialog::backdrop { background:#040a16b8; }
+body dialog:has(.celebrate .tag.gold) { width:min(94vw,680px); }
+body :is(hr,.entry-row,.office-row,.mini-winner,.winner-row,.batch-row,.claim-winner,.organizer-invite,.section-head,.modal-head) { border-color:#7496ba36; }
+body :is(.round-results,.batch-list,.virtual,.pending,.empty) { border-color:var(--denim-line); scrollbar-color:#688cb5 #0d1d32; }
+body :is(.mini-winner,.batch-row,.entry-row,.office-row,.pending > div) { background-color:#142a42; }
+body :is(.empty,.pointer,.pointer-bar) { color:var(--denim-muted); background-color:#0e1e34; border-color:var(--denim-line); }
+body label { color:var(--denim-text); }
+body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),textarea,select) {
+  background:#0b1a2d;
+  color:var(--denim-text);
+  border-color:#456384;
+  caret-color:#dceeff;
+}
+body :is(input,textarea)::placeholder { color:#9ab0ca; opacity:1; }
+body select option { background:#12243a;color:var(--denim-text); }
+body :is(input[type="checkbox"],input[type="radio"],progress) { accent-color:#a6d3ff; }
+body :is(button,input,select,textarea,a):focus-visible { outline:2px solid var(--denim-focus); outline-offset:3px; }
+body button, body .file-button {
+  background:#1a3451;
+  color:#e8f2ff;
+  border-color:#4b6d90;
+}
+body button:not(:disabled):hover, body .file-button:hover { background:#294b70; border-color:#87b4e2; }
+body button.primary, body button.primary:not(:disabled):hover {
+  background:var(--denim-metal);
+  color:#0b1c30;
+  border-color:#d0e3f9;
+  box-shadow:0 3px 13px #9acaff27,inset 0 1px 0 #ffffffa0;
+}
+body button.primary:not(:disabled):hover { background:linear-gradient(125deg,#fff,#bcdfff 50%,#f7faff); }
+body button.quiet { background:transparent; color:#c3daf4; border-color:transparent; box-shadow:none; }
+body button.quiet:not(:disabled):hover { background:#234362;border-color:#4b6d90; }
+body button.danger { background:#542638; border-color:#a45c77; color:#ffe5eb; }
+body button.danger:not(:disabled):hover { background:#78354a; border-color:#e295ac; }
+body button:disabled { opacity:.48; cursor:not-allowed; }
+body a { color:#b1daff; }
+body .tag { color:#c9e3ff; background:#1a3451; border-color:#4a6b8f; }
+body .tag.gold { color:#10223b; background:var(--denim-metal); border-color:#cfe1f5; }
+body .rank { color:#b1cceb; }
+body .sync { color:#ffe2aa; background:#3c3024; border-color:#81653a; }
+body .sync.ok { color:#a5f0d9; background:#143a3b; border-color:#4b8c8a; }
+body .live-dot { background:#7fe5c6; box-shadow:0 0 9px #7fe5c680; }
+body .notice { color:#f9e3b7; background:#392e26; border-color:#856b46; }
+body .toast { color:var(--denim-text); background:#1a3755; border-color:#8cb5df; }
+body .qr { background:#fff; border-color:#d9e8f6; }
+/* Preserve the current manual count and preset layout. */
+body .winner-count-controls input[type="number"],body .winner-presets button { background:#142e4a; border-color:#41688d; color:#e0eeff; }
+body .winner-presets button:not(:disabled):hover { background:#2c537b; }
+body .winner-presets button[aria-pressed="true"] { background:var(--denim-metal); border-color:#d3e7ff; color:#11253f; }
+/* Both existing wheels: a single composited color treatment includes canvas,
+   center button, pointer and rim without touching draw math or animation. */
+body .denim-wheel { width:100%; min-width:0; filter:grayscale(1) sepia(.72) hue-rotate(165deg) saturate(1.65); }
+/* Winners and prize distribution. */
+body .celebrate { color:#e6f1ff; background:radial-gradient(ellipse at 50% 0%,#42699175,transparent 74%); }
+body .celebrate h2 { color:#f3f9ff; text-shadow:0 0 18px #a8d3ff55; overflow-wrap:anywhere; }
+body .round-card { background:#10233a; border-color:#405e80; }
+body .round-card > h3,body .claim-round-toggle,body .claim-round-toggle:not(:disabled):hover { background:linear-gradient(105deg,#2a4a71,#1a3354 75%); border-color:#6d92b7; color:#f0f6ff; }
+body .category { color:var(--denim-text); border-color:#405e80; }
+body .category h4 { color:#c4ddfa; }
+body .organizer-invite { border-color:#6e8fb955; }
+body .claim-summary > div { background:linear-gradient(135deg,#234563,#14283f); border-color:#4c7094; }
+body .claim-summary strong { color:#eff6ff; }
+body .claim-summary > div:nth-child(2) strong { color:#a5f0d9; }
+body .claim-summary > div:nth-child(3) strong { color:#f6dba8; }
+body .claim-progress { accent-color:#9bc9f5; }
+body .claim-filters { background:#142b44; border-color:#48688b; box-shadow:0 5px 14px #03091460; }
+body .claim-person small { color:var(--denim-muted); }
+body .claim-ok { color:#a5f0d9!important; border-color:#64aa9d!important; background:#163b3c; }
+body .claim-feedback { background:#1a3755; color:#eaf4ff; border-color:#8cb5df; }
+body .new-winner { animation:denim-new-winner 2.6s ease-out; }
+@keyframes denim-new-winner { 0%,20% { background-color:#345e86; box-shadow:inset 3px 0 #d0e9ff; } 100% { background-color:transparent; box-shadow:inset 3px 0 transparent; } }
+@media(prefers-reduced-motion:reduce) { body .new-winner { animation:none; } }
