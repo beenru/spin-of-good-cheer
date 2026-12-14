@@ -1,0 +1,22 @@
+/* v1.4 prize management; separate from the existing Christmas theme. */
+.organizer-invite { border-block-start: 1px solid #dcb97855; margin-top: 1rem; padding-top: 1rem; }
+.claim-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.5rem; margin:.75rem 0; }
+.claim-summary > div { background:#124333; border:1px solid #31634e; border-radius:12px; padding:.65rem; min-width:0; display:flex; flex-direction:column; gap:.25rem; }
+.claim-summary strong { font-size:clamp(1.4rem,4vw,2rem); color:#efd39a; font-variant-numeric:tabular-nums; }
+.claim-summary .eyebrow { font-size:.7rem; overflow-wrap:anywhere; }
+.claim-progress { width:100%; height:.7rem; accent-color:#76ce9e; margin-bottom:.8rem; }
+.claim-filters { position:sticky; top:0; z-index:3; background:#0b3026; border:1px solid #32624e; padding:.7rem; border-radius:12px; margin:1rem 0; box-shadow:0 5px 14px #0003; }
+.claim-filter-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.5rem; }
+.claim-filter-grid label, .claim-filters label { min-width:0; margin-bottom:.35rem; }
+.claim-filter-grid select { width:100%; min-width:0; }
+.claim-round-toggle { width:100%; border:0; display:flex; align-items:center; justify-content:space-between; gap:.6rem; text-align:left; background:#982b3b; color:#fff3dc; border-radius:0; padding:.8rem; font-weight:600; overflow-wrap:anywhere; }
+.claim-round-toggle span:last-child { flex-shrink:0; font-size:.8rem; }
+.claim-winner { display:grid; grid-template-columns:2rem minmax(0,1fr) auto; align-items:center; gap:.65rem; padding:.7rem 0; border-bottom:1px solid #ffffff1f; }
+.claim-person { min-width:0; overflow-wrap:anywhere; }
+.claim-person small { display:block; opacity:.8; }
+.claim-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.4rem; }
+.claim-actions button { min-height:42px; }
+.claim-ok { color:#a5f0c8!important; border-color:#66bc8f!important; }
+@media(max-width:600px){ .claim-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr));} .claim-winner{grid-template-columns:1.6rem minmax(0,1fr);} .claim-actions{grid-column:2;justify-content:flex-start;} .claim-filters{max-height:48vh;overflow:auto;} }
+
+.claim-feedback { position:fixed; bottom:1rem; left:50%; transform:translateX(-50%); width:min(90vw,620px); z-index:20; display:flex; align-items:center; justify-content:space-between; gap:.7rem; background:#123f30; color:#fff4d9; border:1px solid #d9b76c; box-shadow:0 4px 18px #0008; }

@@ -1,0 +1,17 @@
+{
+  "name": "spin-of-good-cheer",
+  "main": "cloud/worker.ts",
+  "compatibility_date": "2025-05-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "spin-of-good-cheer", "database_id": "63434604-65e9-4b90-9461-786207946c80", "migrations_dir": "migrations" }
+  ],
+  "durable_objects": { "bindings": [ { "name": "LIVE", "class_name": "LiveHub" } ] },
+  "migrations": [ { "tag": "v1", "new_sqlite_classes": ["LiveHub"] } ]
+}

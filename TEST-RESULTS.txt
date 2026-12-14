@@ -1,0 +1,55 @@
+TAP version 13
+# (node:1305) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:1305) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# Subtest: Entry parsing, fallback, duplicates and case-insensitive office grouping
+ok 1 - Entry parsing, fallback, duplicates and case-insensitive office grouping
+  ---
+  duration_ms: 6.264821
+  type: 'test'
+  ...
+# Subtest: Wheel lands on every chosen index for 1–1,500 slices
+ok 2 - Wheel lands on every chosen index for 1–1,500 slices
+  ---
+  duration_ms: 791.52334
+  type: 'test'
+  ...
+# Subtest: 100 + 100 repeated prize, round pools and same prize reset
+ok 3 - 100 + 100 repeated prize, round pools and same prize reset
+  ---
+  duration_ms: 57.776897
+  type: 'test'
+  ...
+# Subtest: Cloud creation protected by setup key; restore and writes require host secret; events isolated
+ok 4 - Cloud creation protected by setup key; restore and writes require host secret; events isolated
+  ---
+  duration_ms: 352.118273
+  type: 'test'
+  ...
+# Subtest: Transactional 100 + 100 batch, revision checks, lost acknowledgment retry, remove, clear and restore
+ok 5 - Transactional 100 + 100 batch, revision checks, lost acknowledgment retry, remove, clear and restore
+  ---
+  duration_ms: 287.559092
+  type: 'test'
+  ...
+# Subtest: Full 1,500-winner batch is one insert and can retry
+ok 6 - Full 1,500-winner batch is one insert and can retry
+  ---
+  duration_ms: 228.830171
+  type: 'test'
+  ...
+# Subtest: Offline outbox drains in order; lost response is idempotent against real Worker SQL
+ok 7 - Offline outbox drains in order; lost response is idempotent against real Worker SQL
+  ---
+  duration_ms: 105.871914
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2165.493852

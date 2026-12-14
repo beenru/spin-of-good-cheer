@@ -1,0 +1,22 @@
+node_modules/
+dist/
+data/
+.env
+.dev.vars   
+# Cloud Edition: never commit credentials, database or event data
+node_modules/
+dist/
+.wrangler/
+.dev.vars*
+.env*
+data/
+*.sqlite
+*.sqlite-*
+*.sqlite-wal
+*.sqlite-shm
+*.db-wal
+*.db-shm
+*.zip
+*.db
+*.db-*
+*.log
