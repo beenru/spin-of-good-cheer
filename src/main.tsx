@@ -19,8 +19,13 @@ import {
   officesOf,
   roundDrawPool,
   pickBatch,
+  spinWinnerCount,
   prizeSettings,
   nextRoundSettings,
+  startWildcardSettings,
+  returnNormalSettings,
+  prizeNameLimit,
+  winnerCategory,
   uid,
   fold,
   type Winner,
@@ -407,16 +412,18 @@ function Setup({
 }
 function PrizeInput({
   category,
-  round,
   draft,
   setDraft,
   onSet,
+  wildcard,
+  maxLength,
 }: {
   category: string;
-  round: number;
   draft: string;
   setDraft: (name: string) => void;
   onSet: (name: string) => boolean;
+  wildcard: boolean;
+  maxLength: number;
 }) {
   const changed = fold(draft) !== fold(category);
   function commit() {
@@ -424,12 +431,12 @@ function PrizeInput({
   }
   return (
     <div className="prize-input">
-      <div className="eyebrow">ROUND {round}</div>
       <label>
         Prize name
         <input
           value={draft}
-          placeholder="Grand Prize"
+          placeholder={wildcard ? 'Sponsor prize (e.g. 500 cash)' : 'Grand Prize'}
+          maxLength={maxLength}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -451,6 +458,65 @@ function PrizeInput({
         after completing a draw to repeat the same prize.
       </p>
     </div>
+  );
+}
+function PublicWinnersLink({ code, ready }: { code: string; ready: boolean }) {
+  const url = `${location.origin}/live/${code}`;
+  const localOnly = ["localhost", "127.0.0.1", "[::1]", "0.0.0.0"].includes(location.hostname);
+  const [qr, setQr] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const linkInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    let active = true;
+    setQr("");
+    setFeedback("");
+    if (ready) {
+      QRCode.toDataURL(url, { width: 384, margin: 4, errorCorrectionLevel: "M" })
+        .then((image) => { if (active) setQr(image); })
+        .catch(() => { if (active) setFeedback("QR unavailable. Use the link instead."); });
+    }
+    return () => { active = false; };
+  }, [url, ready]);
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setFeedback("Link copied!");
+    } catch {
+      linkInput.current?.focus();
+      linkInput.current?.select();
+      setFeedback("Press Ctrl+C (or use Copy) to copy the selected link.");
+    }
+  }
+  return (
+    <section className="public-winners-card" aria-label="Public winners link">
+      <h3>Public Live Tally</h3>
+      {!ready ? (
+        <p className="muted">The viewer link will be ready after this event syncs for the first time.</p>
+      ) : (
+        <>
+          <div className="public-winners-content">
+            {qr && <button type="button" className="public-qr-button" onClick={() => setExpanded(true)} aria-label="Enlarge public winners QR code">
+              <img src={qr} alt="Scan to view confirmed winners" width={132} height={132} />
+            </button>}
+            <div className="public-winners-actions">
+              <p className="muted">Scan to view winners. Read-only access.</p>
+              <a className="public-view-link" href={url} target="_blank" rel="noopener noreferrer">Open public tally ↗</a>
+              <button type="button" onClick={copyLink}>Copy link</button>
+            </div>
+          </div>
+          <input ref={linkInput} className="public-winners-url" aria-label="Public winners URL" readOnly value={url} onFocus={e => e.target.select()} />
+          {localOnly && <p className="muted public-link-note">Local test link only. Phones need the deployed event's public QR.</p>}
+          {feedback && <p className="muted public-link-note" role="status">{feedback}</p>}
+          {expanded && qr && <Modal title="Public Live Tally" close={() => setExpanded(false)}>
+            <p>Scan to view confirmed winners. No organizer or host credentials are included.</p>
+            <img className="public-qr-large" src={qr} alt="Public winners QR code" width={384} height={384} />
+            <input aria-label="Public winners URL" readOnly value={url} onFocus={e => e.target.select()} />
+            {localOnly && <p className="notice">This localhost link is for testing on this computer only.</p>}
+          </Modal>}
+        </>
+      )}
+    </section>
   );
 }
 function Host() {
@@ -485,6 +551,7 @@ function Host() {
       r?.settings.office,
       r?.settings.skip,
       r?.settings.round,
+      r?.settings.normalRound,
     ],
   );
   const names = useMemo(() => pool.map((e) => e.name), [pool]);
@@ -518,6 +585,7 @@ function Host() {
       </main>
     );
   const s = r.settings;
+  const wildcard = !!s.normalRound;
   const prizeKey = JSON.stringify([local.event.code, s.round, s.category]);
   const draft = prizeDraft?.key === prizeKey ? prizeDraft.value : s.category;
   const prizeDirty = fold(draft) !== fold(s.category);
@@ -526,6 +594,7 @@ function Host() {
   const roundW = r.winners.filter((w) => w.round === s.round);
   const done = roundW.length >= s.target;
   const remaining = Math.max(0, s.target - roundW.length);
+  const batchCount = spinWinnerCount(s, roundW.length);
   const pending = new Set(
     local.outbox.flatMap((o) =>
       o.kind === "winner"
@@ -549,13 +618,28 @@ function Host() {
     }
   };
   const useOffice = (o: string | null) => {
+    if (wildcard) { setToast('Wildcard draws include every office. Return to normal first.'); return; }
     if (settings({ office: o })) setTab("Wheel");
+  };
+  const switchRoundMode = () => {
+    if (locked) return;
+    const changeMode = () => {
+      const next = wildcard ? returnNormalSettings(r) : startWildcardSettings(r);
+      if (next !== s && host.change('settings', next)) {
+        setPrizeDraft(null);
+        setToast(wildcard ? `Normal round ${next.round} ready!` : `Wildcard round ${next.round} ready!`);
+      }
+    };
+    if (wildcard && !done && roundW.length > 0) {
+      setConfirm({title:'Return to normal round?',text:'This wildcard round is not complete. Its confirmed winners will stay in the tally, but the remaining prizes will not be drawn. Continue?',action:changeMode});
+    } else if (prizeDirty) {
+      setConfirm({title:'Switch round mode?',text:'The unsaved prize name will be discarded. Previously saved settings and winners are kept.',action:changeMode});
+    } else changeMode();
   };
   return (
     <main>
       <Header
         name={local.event.name}
-        count={`${r.employees.length.toLocaleString()} names · ${r.winners.length} winners`}
       >
         <div className="header-actions">
           <button
@@ -619,16 +703,18 @@ function Host() {
             <fieldset disabled={locked}>
               <PrizeInput
                 category={s.category}
-                round={s.round}
+                wildcard={wildcard}
+                maxLength={prizeNameLimit(s)}
                 draft={draft}
                 setDraft={(value) => setPrizeDraft({ key: prizeKey, value })}
-                onSet={(name) =>
-                  host.change("settings", prizeSettings(r, name))
-                }
+                onSet={(name) => {
+                  const next = prizeSettings(r, name);
+                  return next !== s && host.change('settings', next);
+                }}
               />
               <div className="winner-count">
                 <label htmlFor="winner-count">
-                  WINNERS IN ROUND (DRAWN PER SPIN)
+                  TOTAL WINNERS IN ROUND
                 </label>
                 <div className="winner-count-controls">
                   <input
@@ -667,13 +753,37 @@ function Host() {
                   </div>
                 </div>
               </div>
-              <p className="muted">
-                One spin draws all remaining winners for this prize, without
-                duplicates.
+              <div className="winner-count">
+                <label htmlFor="batch-count">WINNERS PER SPIN (MAXIMUM)</label>
+                <div className="winner-count-controls">
+                  <input
+                    id="batch-count"
+                    type="number"
+                    min="1"
+                    max="1500"
+                    value={s.batchSize ?? s.target}
+                    onChange={(e) => settings({
+                      batchSize: Math.max(1, Math.min(1500, Math.floor(Number(e.target.value) || 1))),
+                    })}
+                  />
+                  <div className="winner-presets" role="group" aria-label="Quick winners per spin">
+                    {[1, 5, 10, 25, 50].map(n => (
+                      <button key={n} type="button" aria-pressed={s.batchSize === n}
+                        onClick={() => settings({batchSize: n})}>{n}</button>
+                    ))}
+                    <button type="button" aria-pressed={s.batchSize === undefined}
+                      onClick={() => settings({batchSize: undefined})}>All</button>
+                  </div>
+                </div>
+              </div>
+              <p className="muted" aria-live="polite">
+                {done ? "Round quota reached." : `Next spin: ${batchCount} winner${batchCount === 1 ? "" : "s"} · ${remaining} remaining in this round.`}
+                {" "}Only confirmed winners count toward the total.
               </p>
               <label>
                 Spin from office
                 <select
+                  disabled={wildcard}
                   value={s.office === null ? "" : s.office}
                   onChange={(e) => settings({ office: e.target.value || null })}
                 >
@@ -691,6 +801,7 @@ function Host() {
               <label className="check">
                 <input
                   type="checkbox"
+                  disabled={wildcard}
                   checked={s.skip}
                   onChange={(e) => settings({ skip: e.target.checked })}
                 />
@@ -698,29 +809,14 @@ function Host() {
               </label>
             </fieldset>
             <hr />
-            <h3>
-              This round's winners{" "}
-              <small>
-                {roundW.length}/{s.target}
-              </small>
-            </h3>
-            {roundW.length ? (
-              <div className="round-results">
-                {roundW.map((w) => (
-                  <div key={w.winnerId} className="mini-winner">
-                    ★ {w.name}
-                    <small>{w.office}</small>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="muted">No winners in this round yet.</p>
-            )}
+            <div className="compact-round-progress" aria-label="Current draw progress">
+              <span className="muted">Confirmed winners</span>
+              <strong>{roundW.length}/{s.target}</strong>
+            </div>
             {done && (
               <>
                 <p className="notice">
-                  Round complete! Start another round with the same prize and
-                  winner count, or set a different prize above.
+                  {wildcard ? 'Wildcard complete! Start another wildcard round or return to normal below.' : 'Round complete! Repeat this prize or set a different prize above.'}
                 </p>
                 <button
                   type="button"
@@ -735,15 +831,30 @@ function Host() {
                     }
                   }}
                 >
-                  Start round {nextRoundSettings(r).round} — same prize
+                  Start next round — same prize
                 </button>
               </>
             )}
+            <PublicWinnersLink
+              key={local.event.code}
+              code={local.event.code}
+              ready={!local.outbox.some((op) => op.kind === "create")}
+            />
+            <div className={'wildcard-controls' + (wildcard ? ' wildcard-active' : '')}>
+                <div className="eyebrow">{wildcard ? '✦ WILDCARD ACTIVE' : 'NORMAL DRAW'}</div>
+                <p className="muted">{wildcard
+                  ? 'All employees, all offices, including previous winners. One win per person in this round.'
+                  : 'Give everyone a fresh chance for a surprise sponsor prize.'}</p>
+                {s.normalRound && <p className="muted">Normal round settings saved.</p>}
+                <button type="button" className="primary" disabled={locked} onClick={switchRoundMode}>
+                  {wildcard ? '← Return to normal round' : '✦ Start wildcard round'}
+                </button>
+              </div>
           </section>
           <section className="panel stage">
             <div className="tags">
+              {wildcard && <span className="tag gold">✦ WILDCARD</span>}
               <span className="tag">{s.office || "All offices"}</span>
-              <span className="tag">{pool.length} eligible</span>
               <span className="tag gold">{s.category || "Uncategorized"}</span>
             </div>
             <div className="denim-wheel">
@@ -753,19 +864,21 @@ function Host() {
                 locked ||
                 prizeDirty ||
                 !s.category.trim() ||
+                done ||
                 remaining > pool.length
               }
               done={done}
               onBusy={setBusy}
               onPick={(i) => {
-                const selected = pickBatch(pool, remaining, i);
+                if (done || batchCount < 1 || remaining > pool.length) return;
+                const selected = pickBatch(pool, batchCount, i);
                 setAbsent(new Set());
                 setCandidate(
                   selected.map((e) => ({
                     ...e,
                     winnerId: uid(),
                     round: s.round,
-                    category: s.category,
+                    category: winnerCategory(s),
                     wonAt: new Date().toISOString(),
                   })),
                 );
@@ -792,8 +905,7 @@ function Host() {
             ) : (
               !pool.length && (
                 <p className="notice">
-                  No eligible names in this draw. Try another office or turn off
-                  the previous-winner filter.
+                  {wildcard ? 'No eligible names remain in this wildcard round. Return to normal or start a new round when complete.' : 'No eligible names in this draw. Try another office or turn off the previous-winner filter.'}
                 </p>
               )
             )}
@@ -900,7 +1012,8 @@ function Host() {
             <p className="muted">
               Choose which offices enter the office wheel.
             </p>
-            <fieldset disabled={locked}>
+            {wildcard && <p className="notice">Office controls are paused during a wildcard round. Return to normal to use them.</p>}
+            <fieldset disabled={locked || wildcard}>
               <div className="office-row">
                 <strong>All offices ({r.employees.length})</strong>
                 {s.office === null ? (
@@ -944,7 +1057,7 @@ function Host() {
             <div className="denim-wheel">
             <Wheel
               names={included}
-              disabled={locked}
+              disabled={locked || wildcard}
               onBusy={setBusy}
               onPick={(i) => setOfficePick(included[i])}
             />
@@ -966,7 +1079,7 @@ function Host() {
               </button>
               <button
                 className="danger"
-                disabled={locked || (!r.winners.length && s.round === 1)}
+                disabled={locked || (!r.winners.length && s.round === 1 && !wildcard)}
                 onClick={() =>
                   setConfirm({
                     title: "Clear winners?",
@@ -999,36 +1112,26 @@ function Host() {
           title={
             candidate.length === 1
               ? "✦ Congratulations!"
-              : `✦ ${candidate.length} winners drawn!`
+              : `✦ ${candidate.length} winners drawn! — ${candidate[0].category}`
           }
         >
-          <div className="celebrate">
-            <div className="eyebrow">
-              {candidate.length === 1
-                ? "YOU'RE A WINNER"
-                : "PRIZE DRAW RESULTS"}
+          {candidate.length === 1 && (
+            <div className="celebrate">
+              <div className="eyebrow">YOU'RE A WINNER</div>
+              <h2>{candidate[0].name}</h2>
+              <p>
+                {candidate[0].office} · Round {candidate[0].round}
+              </p>
+              <span className="tag gold">
+                {candidate[0].category} · Round {candidate[0].round}
+              </span>
             </div>
-            {candidate.length === 1 ? (
-              <>
-                <h2>{candidate[0].name}</h2>
-                <p>
-                  {candidate[0].office} · Round {candidate[0].round}
-                </p>
-              </>
-            ) : (
-              <h2>
-                {candidate.length - absent.size} selected for confirmation
-              </h2>
-            )}
-            <span className="tag gold">
-              {candidate[0].category} · Round {candidate[0].round}
-            </span>
-          </div>
+          )}
           {candidate.length > 1 && (
             <>
               <p className="muted">
                 Uncheck any absent employees. Confirm the rest, then spin again
-                to fill the remaining places.
+                to continue toward the round quota. Only confirmed winners count.
               </p>
               <div className="batch-list">
                 {candidate.map((w, i) => (
@@ -1151,7 +1254,7 @@ function Host() {
           {toast}
         </div>
       )}
-      <footer>✦ Denim, diamonds & a little good luck. ✦ · v1.4.1 Cloud Edition</footer>
+      <footer>✦ Denim, diamonds & a little good luck. ✦ · v1.4.4 Cloud Edition</footer>
     </main>
   );
 }
@@ -1180,7 +1283,7 @@ function Live({ code }: { code: string }) {
           credential={access.authorized && access.name.trim() ? {code,token:access.token,name:access.name.trim()} : undefined}
           refresh={tally.refresh} />
       </section>
-      <footer>{access.authorized ? "Organizer" : "Read-only viewer"} · Spin of Good Cheer · v1.4.1 Cloud Edition</footer>
+      <footer>{access.authorized ? "Organizer" : "Read-only viewer"} · Spin of Good Cheer · v1.4.4 Cloud Edition</footer>
     </main>
   );
 }

@@ -131,8 +131,8 @@ export function OrganizerInvite({code,secret}:{code:string;secret:string}){
 }
 
 type Credential={code:string;token:string;name:string};
-type Props={winners:Winner[];available:boolean;fresh:boolean;credential?:Credential;refresh:()=>void;pending?:Set<string>;remove?:(w:Winner)=>void;highlight?:Set<string>;newest?:boolean};
-export function ClaimTally({winners,available,fresh,credential,refresh,pending,remove,highlight,newest=false}:Props){
+type Props={winners:Winner[];available:boolean;fresh:boolean;credential?:Credential;refresh:()=>void;pending?:Set<string>;remove?:(w:Winner)=>void;highlight?:Set<string>;newest?:boolean;compact?:boolean};
+export function ClaimTally({winners,available,fresh,credential,refresh,pending,remove,highlight,newest=false,compact=false}:Props){
  const [query,setQuery]=useState(''),[round,setRound]=useState(''),[prize,setPrize]=useState(''),[office,setOffice]=useState(''),[filter,setFilter]=useState('all');
  const [collapsed,setCollapsed]=useState<Record<number,boolean>>({}),[pages,setPages]=useState<Record<number,number>>({}),[filtersOpen,setFiltersOpen]=useState(()=>window.innerWidth>600);
  useEffect(()=>{setCollapsed({});setPages({});},[query,round,prize,office,filter]);
@@ -141,10 +141,10 @@ export function ClaimTally({winners,available,fresh,credential,refresh,pending,r
  useEffect(()=>{if(confirm&&!dialog.current?.open)dialog.current?.showModal();},[confirm]);
  const rounds=useMemo(()=>[...new Set(winners.map(w=>w.round))].sort((a,b)=>newest?b-a:a-b),[winners,newest]);
  const prizes=[...new Set(winners.map(w=>w.category))].sort(),offices=[...new Set(winners.map(w=>w.office))].sort();
- const validRound=round&&rounds.includes(Number(round))?round:'',validPrize=prizes.includes(prize)?prize:'',validOffice=offices.includes(office)?office:'';
+ const validRound=!compact&&round&&rounds.includes(Number(round))?round:'',validPrize=prizes.includes(prize)?prize:'',validOffice=!compact&&offices.includes(office)?office:'';
  const claimed=winners.filter(w=>!!w.claimedAt).length,known=winners.filter(w=>w.claimVersion!==undefined).length;
  const filtered=winners.filter(w=>(!validRound||w.round===Number(validRound))&&(!validPrize||w.category===validPrize)&&(!validOffice||w.office===validOffice)&&fold(w.name+' '+w.office).includes(fold(query))&&(filter==='all'||(filter==='claimed'&&!!w.claimedAt)||(filter==='unclaimed'&&w.claimVersion!==undefined&&!w.claimedAt)||(filter==='unknown'&&w.claimVersion===undefined)));
- const officeCounts=new Map<string,number>();winners.forEach(w=>officeCounts.set(w.office,(officeCounts.get(w.office)||0)+1));
+ const officeCounts=new Map<string,number>();if(!compact)winners.forEach(w=>officeCounts.set(w.office,(officeCounts.get(w.office)||0)+1));
  const searching=!!(query||validRound||validPrize||validOffice||filter!=='all');
  function exportAll(){const u=URL.createObjectURL(new Blob([csvText(winners)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='raffle-winners.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
  async function commit(w:Winner){if(!credential||!fresh||w.claimVersion===undefined||busyRef.current)return;busyRef.current=true;setBusy(true);setNotice('Recording change — wait for server confirmation.');try{const d=await api(credential.code,'claim',credential.token,{winnerId:w.winnerId,claimed:!w.claimedAt,version:w.claimVersion,name:credential.name});if(d.ok!==true)throw Error('Claim not acknowledged');setNotice(w.claimedAt?`${w.name}: claim undone.`:`${w.name}: claim confirmed by server. You may release the prize.`);}catch(e){setNotice(`${message(e)}. Do not release another prize until you verify the latest claim status.`);}finally{setConfirm(null);refresh();busyRef.current=false;setBusy(false);}}
@@ -154,11 +154,11 @@ export function ClaimTally({winners,available,fresh,credential,refresh,pending,r
   <div className="claim-summary">{[['Total winners',available?winners.length:'—'],['Claimed',available?claimed:'—'],['Unclaimed',available?known-claimed:'—']].map(([label,count])=><div key={label}><span className="eyebrow">{label}</span><strong>{count}</strong></div>)}</div>
   <p className="muted">{known?Math.round(claimed/known*100):0}% of synced winners claimed{winners.length>known?` · ${winners.length-known} awaiting claim information`:''}</p>
   <progress className="claim-progress" value={claimed} max={Math.max(known,1)} aria-label="Prize distribution progress"/>
-  <div className="office-counts">{[...officeCounts].sort(([a],[b])=>a.localeCompare(b)).map(([o,n])=><span className="tag" key={o}>{o} · {n}</span>)}</div>
-  <div className="claim-filters"><label>Search name or office<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search…"/></label><button type="button" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(v=>!v)}>{filtersOpen?"Hide filters":"Filters"}{searching?" · active":""}</button>{filtersOpen&&<><div className="claim-filter-grid">
-   <label>Round<select value={validRound} onChange={e=>setRound(e.target.value)}><option value="">All rounds</option>{[...rounds].sort((a,b)=>b-a).map(r=><option key={r} value={r}>Round {r}</option>)}</select></label>
+  {!compact&&<div className="office-counts">{[...officeCounts].sort(([a],[b])=>a.localeCompare(b)).map(([o,n])=><span className="tag" key={o}>{o} · {n}</span>)}</div>}
+  <div className="claim-filters"><label>Search name or office<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search…"/></label><button type="button" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(v=>!v)}>{filtersOpen?"Hide filters":"Filters"}{searching?" · active":""}</button>{filtersOpen&&<><div className="claim-filter-grid" style={compact?{gridTemplateColumns:"repeat(2,minmax(0,1fr))"}:undefined}>
+   {!compact&&<label>Round<select value={validRound} onChange={e=>setRound(e.target.value)}><option value="">All rounds</option>{[...rounds].sort((a,b)=>b-a).map(r=><option key={r} value={r}>Round {r}</option>)}</select></label>}
    <label>Prize<select value={validPrize} onChange={e=>setPrize(e.target.value)}><option value="">All prizes</option>{prizes.map(p=><option key={p} value={p}>{p}</option>)}</select></label>
-   <label>Office<select value={validOffice} onChange={e=>setOffice(e.target.value)}><option value="">All offices</option>{offices.map(o=><option key={o}>{o}</option>)}</select></label>
+   {!compact&&<label>Office<select value={validOffice} onChange={e=>setOffice(e.target.value)}><option value="">All offices</option>{offices.map(o=><option key={o}>{o}</option>)}</select></label>}
    <label>Claim status<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All</option><option value="unclaimed">Unclaimed</option><option value="claimed">Claimed</option><option value="unknown">Waiting / unknown</option></select></label></div>
    <div className="actions"><button onClick={()=>{setQuery('');setRound('');setPrize('');setOffice('');setFilter('all');setCollapsed({});setPages({});}}>Reset filters</button><button onClick={()=>setCollapsed(Object.fromEntries(rounds.map(r=>[r,false])))}>Expand all</button><button onClick={()=>setCollapsed(Object.fromEntries(rounds.map(r=>[r,true])))}>Collapse all</button></div></>}<span className="muted">Showing {filtered.length} of {winners.length} winners · CSV exports all winners</span>
   </div>
@@ -175,5 +175,5 @@ export function HostClaims({code,secret,locked,winners,pending,remove}:{code:str
  // Overlay cloud claim metadata onto local winners only. Never replace the host's raffle or outbox with a cloud snapshot.
  const remote=new Map((tally.data?.winners||[]).map(w=>[w.winnerId,w]));
  const merged=winners.map(w=>{const a=remote.get(w.winnerId);return {...w,claimedAt:a?.claimedAt,claimedBy:a?.claimedBy,claimVersion:a?.claimVersion};});
- return <ClaimTally winners={merged} available={true} fresh={tally.fresh} credential={locked?undefined:{code,token:secret,name:'Host'}} refresh={tally.refresh} pending={pending} remove={locked?undefined:remove}/>;
+ return <ClaimTally compact winners={merged} available={true} fresh={tally.fresh} credential={locked?undefined:{code,token:secret,name:'Host'}} refresh={tally.refresh} pending={pending} remove={locked?undefined:remove}/>;
 }

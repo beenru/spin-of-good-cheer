@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import worker from '../cloud/worker.ts';
-import { empty, enqueue, drain, parseEntries, pickBatch, roundDrawPool, nextRoundSettings, prizeSettings, uid, landing, pointerIndex, csvText } from '../src/core.ts';
+import { empty, enqueue, drain, parseEntries, pickBatch, roundDrawPool, nextRoundSettings, prizeSettings, uid, landing, pointerIndex, csvText, startWildcardSettings, returnNormalSettings, winnerCategory, spinWinnerCount } from '../src/core.ts';
 
 function fixture(){
  const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');db.exec(readFileSync(new URL('../migrations/0001_initial.sql',import.meta.url),'utf8'));db.exec(readFileSync(new URL('../migrations/0002_prize_claims.sql',import.meta.url),'utf8'));
@@ -49,4 +49,59 @@ test('Atomic claims, concurrent conflicting claim, stale undo, repeated prize ro
 });
 test('Migration preserves pre-existing winners and initializes them unclaimed',()=>{
  const db=new DatabaseSync(':memory:');db.exec(readFileSync(new URL('../migrations/0001_initial.sql',import.meta.url),'utf8'));db.prepare('INSERT INTO events(code,secret_hash,name,settings,updated) VALUES(?,?,?,?,?)').run('old','hash','Old event','{}',123);db.prepare('INSERT INTO winners(event_code,winner_id,employee_id,name,office,round,category,won_at,op_order,item_order) VALUES(?,?,?,?,?,?,?,?,?,?)').run('old','winner','employee','Test employee','General',1,'Gift','2026-12-01T00:00:00.000Z',1,0);db.exec(readFileSync(new URL('../migrations/0002_prize_claims.sql',import.meta.url),'utf8'));const w=db.prepare('SELECT * FROM winners').get();assert.equal(w.name,'Test employee');assert.equal(w.claim_version,0);assert.equal(w.claimed_at,null);assert.equal(db.prepare('SELECT organizer_hash FROM events').get().organizer_hash,null);
+});
+
+test('Wildcard includes all offices and previous winners, without repeats within the round',()=>{
+ const r=empty();r.employees=employees();r.settings={...r.settings,category:'Regular gift',target:100,office:'Cebu',skip:true,excluded:['manila']};
+ r.winners=makeWinners(roundDrawPool(r).slice(0,40),1,r.settings.category);const normal={...r.settings};
+ r.settings=startWildcardSettings(r);assert.equal(r.settings.round,2);assert.equal(r.settings.category,'');assert.equal(r.settings.office,null);assert.equal(r.settings.skip,false);assert.equal(roundDrawPool(r).length,1200);assert.ok(roundDrawPool(r).some(e=>e.id===r.winners[0].id));
+ r.settings={...prizeSettings(r,'500 cash'),target:100};assert.equal(r.settings.round,2);assert.equal(winnerCategory(r.settings),'Wildcard · 500 cash');
+ const picks=pickBatch(roundDrawPool(r),100,r.employees.findIndex(e=>e.id===r.winners[0].id));assert.equal(new Set(picks.map(e=>e.id)).size,100);assert.equal(picks[0].id,r.winners[0].id);
+ r.winners.push(...makeWinners(picks.slice(0,97),2,winnerCategory(r.settings)));assert.equal(roundDrawPool(r).length,1103);assert.ok(roundDrawPool(r).every(e=>!picks.slice(0,97).some(p=>p.id===e.id)));
+ const refill=pickBatch(roundDrawPool(r),3,0);r.winners.push(...makeWinners(refill,2,winnerCategory(r.settings)));assert.equal(r.winners.filter(w=>w.round===2).length,100);
+ r.settings=returnNormalSettings(r);assert.deepEqual(r.settings,normal);assert.equal(r.winners.filter(w=>w.round===1).length,40);assert.ok(roundDrawPool(r).every(e=>e.office==='Cebu'&&!r.winners.some(w=>w.id===e.id)));
+ r.winners.push(...makeWinners(roundDrawPool(r).slice(0,60),1,r.settings.category));r.settings=nextRoundSettings(r);assert.equal(r.settings.round,3);
+});
+test('Completed normal round resumes as new normal round, including repeated wildcard prizes and original skip setting',()=>{
+ const r=empty();r.employees=employees();r.settings={...r.settings,category:'Regular',target:1,skip:false,office:'Cebu'};r.winners=makeWinners(roundDrawPool(r).slice(0,1),1,'Regular');
+ r.settings=startWildcardSettings(r);r.settings=prizeSettings(r,'500 cash');assert.equal(r.settings.round,2);r.winners.push(...makeWinners(roundDrawPool(r).slice(0,1),2,winnerCategory(r.settings)));r.settings=nextRoundSettings(r);assert.equal(r.settings.round,3);assert.equal(winnerCategory(r.settings),'Wildcard · 500 cash');r.winners.push(...makeWinners(roundDrawPool(r).slice(0,1),3,winnerCategory(r.settings)));
+ r.settings=returnNormalSettings(r);assert.equal(r.settings.round,4);assert.equal(r.settings.category,'');assert.equal(r.settings.skip,false);assert.equal(r.settings.office,'Cebu');assert.equal(r.settings.normalRound,undefined);assert.equal(roundDrawPool(r).length,600);
+});
+test('Wildcard offline settings and claims survive Worker replay, restore and clear',async()=>{
+ const f=fixture();await f.create();let l={event:f.event,raffle:empty(),outbox:[]};const list=employees();const original={...l.raffle.settings,category:'Regular',target:100,office:null,skip:true};l=enqueue(l,'entries',list);l=enqueue(l,'settings',original);l=enqueue(l,'winners',makeWinners(list.slice(0,40),1,'Regular'));
+ l=enqueue(l,'settings',startWildcardSettings(l.raffle));l=enqueue(l,'settings',{...prizeSettings(l.raffle,'500 cash'),target:100});const selected=pickBatch(roundDrawPool(l.raffle),100,0);l=enqueue(l,'winners',makeWinners(selected,2,winnerCategory(l.raffle.settings)));
+ const snapshot=JSON.parse(JSON.stringify(l));assert.equal(snapshot.raffle.settings.normalRound.round,1);assert.equal(snapshot.raffle.winners.length,140);
+ const ack=id=>{assert.equal(l.outbox[0].id,id);l={...l,outbox:l.outbox.slice(1)};};await drain(()=>l,op=>f.send(op.kind,op.data,op.id),ack);
+ const backup=(await f.call('restore')).body.raffle;assert.deepEqual(backup.settings,l.raffle.settings);assert.equal(roundDrawPool(backup).length,1100);assert.equal(backup.winners.filter(w=>w.category==='Wildcard · 500 cash').length,100);
+ const wild=backup.winners.find(w=>w.round===2);assert.equal((await f.call('claim','POST',{winnerId:wild.winnerId,claimed:true,version:0,name:'Host'})).status,200);
+ l=enqueue(l,'settings',returnNormalSettings(l.raffle));await drain(()=>l,op=>f.send(op.kind,op.data,op.id),ack);assert.deepEqual((await f.call('restore')).body.raffle.settings,original);assert.equal((await f.call('live')).body.winners.find(w=>w.winnerId===wild.winnerId).claimVersion,1);
+ l=enqueue(l,'settings',startWildcardSettings(l.raffle));l=enqueue(l,'clear',null);await drain(()=>l,op=>f.send(op.kind,op.data,op.id),ack);const cleared=(await f.call('restore')).body.raffle;assert.deepEqual(cleared.settings,l.raffle.settings);assert.equal(cleared.winners.length,0);assert.deepEqual(cleared.settings,original);
+});
+
+
+test('Batch sizes 10 and 25 reach a 100-winner quota without repeat winners',()=>{
+ for(const batchSize of [10,25]){
+  const r=empty();r.employees=employees();r.settings={...r.settings,category:'Cash',target:100,batchSize};
+  const sizes=[];while(spinWinnerCount(r.settings,r.winners.length)>0){const n=spinWinnerCount(r.settings,r.winners.length);sizes.push(n);r.winners.push(...makeWinners(pickBatch(roundDrawPool(r),n,0),1,'Cash'));}
+  assert.equal(sizes.length,100/batchSize);assert.equal(r.winners.length,100);assert.equal(new Set(r.winners.map(w=>w.id)).size,100);assert.equal(spinWinnerCount(r.settings,100),0);assert.equal(nextRoundSettings(r).batchSize,batchSize);
+ }
+});
+test('Single and small prizes, final partial batch, all mode and absent winners',()=>{
+ for(const [target,batchSize,confirmed,expected] of [[1,25,0,1],[3,25,0,3],[5,2,4,1],[100,25,96,4],[103,25,100,3],[100,undefined,7,93],[100,25,100,0],[100,25,105,0]])assert.equal(spinWinnerCount({...empty().settings,target,batchSize},confirmed),expected);
+ const r=empty();r.employees=employees();r.settings={...r.settings,target:100,batchSize:25,category:'Cash'};const first=pickBatch(roundDrawPool(r),25,0);r.winners=makeWinners(first.slice(0,22),1,'Cash');assert.equal(spinWinnerCount(r.settings,22),25);assert.equal(roundDrawPool(r).length,1178);assert.ok(roundDrawPool(r).some(e=>e.id===first[24].id));
+ for(let n=spinWinnerCount(r.settings,r.winners.length);n>0;n=spinWinnerCount(r.settings,r.winners.length))r.winners.push(...makeWinners(pickBatch(roundDrawPool(r),n,0),1,'Cash'));
+ assert.equal(r.winners.length,100);assert.equal(new Set(r.winners.map(w=>w.id)).size,100);
+});
+test('Independent wildcard batch size and normal settings survive switch and clear',()=>{
+ const r=empty();r.employees=employees();r.settings={...r.settings,target:100,batchSize:10,category:'Normal'};const normal={...r.settings};r.winners=makeWinners(r.employees.slice(0,10),1,'Normal');r.settings=startWildcardSettings(r);assert.equal(r.settings.batchSize,undefined);assert.equal(r.settings.normalRound.batchSize,10);r.settings={...r.settings,target:100,batchSize:25,category:'Sponsor'};assert.equal(spinWinnerCount(r.settings,0),25);r.winners.push(...makeWinners(pickBatch(roundDrawPool(r),25,0),2,winnerCategory(r.settings)));r.settings=returnNormalSettings(r);assert.deepEqual(r.settings,normal);assert.equal(spinWinnerCount(r.settings,10),10);
+});
+test('Worker validates and restores batch size, including optional legacy settings and wildcard clear',async()=>{
+ const f=fixture();await f.create();const legacy={...empty().settings,target:100,category:'Cash'};await f.send('settings',legacy);assert.deepEqual((await f.call('restore')).body.raffle.settings,legacy);
+ for(const value of [0,-1,1501,1.5,null,'25'])assert.equal((await f.call('change','POST',{id:uid(),kind:'settings',data:{...legacy,batchSize:value}})).status,400);
+ for(const normal of [legacy,{...legacy,batchSize:10}]){
+  await f.send('settings',normal);const r={...empty(),settings:normal};const wild={...startWildcardSettings(r),target:100,batchSize:25,category:'Sponsor'};
+  await f.send('settings',wild);assert.deepEqual((await f.call('restore')).body.raffle.settings,wild);
+  assert.equal((await f.call('change','POST',{id:uid(),kind:'settings',data:{...wild,normalRound:{...normal,batchSize:0}}})).status,400);
+  await f.send('clear',null);assert.deepEqual((await f.call('restore')).body.raffle.settings,normal);
+ }
 });

@@ -148,3 +148,118 @@ body .claim-feedback { background:#1a3755; color:#eaf4ff; border-color:#8cb5df; 
 body .new-winner { animation:denim-new-winner 2.6s ease-out; }
 @keyframes denim-new-winner { 0%,20% { background-color:#345e86; box-shadow:inset 3px 0 #d0e9ff; } 100% { background-color:transparent; box-shadow:inset 3px 0 transparent; } }
 @media(prefers-reduced-motion:reduce) { body .new-winner { animation:none; } }
+
+/* Wildcard round: a distinct silver-blue sponsor control without a new layout. */
+body .wildcard-controls { margin:0 0 16px; padding:12px; border:1px solid #527ba3; border-radius:14px; background:#152f4a; }
+body .wildcard-controls.wildcard-active { border-color:#c2e2ff; background:linear-gradient(125deg,#24486d,#172f4c); box-shadow:0 0 18px #a8d5ff30; }
+body .wildcard-controls .eyebrow { color:#d7ecff; }
+body .wildcard-controls p { margin:6px 0 10px; }
+body .wildcard-controls button { width:100%; white-space:normal; }
+body .wildcard-return { display:block; width:100%; margin-top:10px; }
+
+
+/* v1.4.3 — Compact round settings and read-only public QR. */
+body .compact-round-progress { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:8px 0 12px; font-size:.9rem; }
+body .compact-round-progress strong { color:var(--denim-ice); font-variant-numeric:tabular-nums; white-space:nowrap; }
+body .public-winners-card { margin:14px 0 12px; padding:12px; border:1px solid var(--denim-line); border-radius:14px; background:#11283f; min-width:0; }
+body .public-winners-card h3 { margin:0 0 10px; font-size:1rem; }
+body .public-winners-content { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+body .public-qr-button,body .public-qr-button:not(:disabled):hover { padding:0; margin:0; border:1px solid #c2d8ee; background:#fff; border-radius:8px; overflow:hidden; flex:0 0 132px; width:132px; height:132px; box-shadow:none; }
+body .public-qr-button img { display:block; width:100%; height:100%; object-fit:contain; }
+body .public-winners-actions { flex:1 1 100px; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:8px; }
+body .public-winners-actions p { font-size:.8rem; line-height:1.35; margin:0; }
+body .public-view-link { font-size:.86rem; font-weight:600; }
+body .public-winners-actions button { padding:6px 10px; font-size:.83rem; }
+body .public-winners-url { display:block; width:100%; min-width:0; margin:10px 0 0; font-size:.75rem; text-overflow:ellipsis; }
+body .public-link-note { margin:7px 0 0; font-size:.78rem; }
+body .public-qr-large { display:block; max-width:100%; width:384px; height:auto; margin:12px auto; background:#fff; border-radius:10px; }
+body .settings .wildcard-controls { margin:12px 0 0; padding:10px; }
+body .settings .wildcard-controls p { font-size:.85rem; }
+/* =================================================
+   Expanded multiple-winner popup
+   Optimized for reading winners aloud
+   ================================================= */
+
+dialog[open]:has(.batch-list) {
+  width: min(94vw, 1120px);
+  max-width: 94vw;
+  max-height: 92dvh;
+  box-sizing: border-box;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+dialog[open]:has(.batch-list) > :not(.batch-list) {
+  flex-shrink: 0;
+}
+
+/* Two-column winner list */
+
+dialog .batch-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 0 16px;
+  max-height: 66dvh;
+  min-height: 0;
+  flex: 0 1 auto;
+  overflow-y: auto;
+  padding: 8px 12px;
+  scrollbar-width: auto;
+  scrollbar-gutter: stable;
+}
+
+/* Improve readability of names */
+
+dialog .batch-list .batch-row {
+  min-width: 0;
+  min-height: 58px;
+  padding: 10px 6px;
+  font-size: 17px;
+  font-weight: 600;
+  box-sizing: border-box;
+}
+
+dialog .batch-row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+dialog .batch-row small {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+dialog .batch-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+/* Keep confirmation buttons accessible */
+
+dialog:has(.batch-list) > .actions {
+  flex-shrink: 0;
+  padding-top: 12px;
+  margin-top: 8px;
+}
+
+/* Mobile responsiveness */
+
+@media (max-width: 760px) {
+  dialog[open]:has(.batch-list) {
+    width: 94vw;
+    padding: 16px;
+  }
+
+  dialog .batch-list {
+    grid-template-columns: 1fr;
+    max-height: 60dvh;
+  }
+
+  dialog .batch-list .batch-row {
+    font-size: 15px;
+  }
+}
